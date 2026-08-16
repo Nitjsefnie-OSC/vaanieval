@@ -1,0 +1,163 @@
+name: OSC Manual CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: 40-character candidate commit SHA to verify
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout immutable target
+        uses: actions/checkout@v4
+        with:
+          repository: Nitjsefnie-OSC/vaanieval
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify immutable checkout
+        env:
+          TARGET_REF: ${{ inputs.target_ref }}
+        run: |
+          resolved_head="$(git rev-parse HEAD)"
+          printf '%s\n' \
+            "target_ref: ${TARGET_REF}" \
+            "repository: ${GITHUB_REPOSITORY}" \
+            "resolved_head: ${resolved_head}"
+          if [[ ! "${TARGET_REF}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "target_ref must be a 40-character commit SHA" >&2
+            exit 1
+          fi
+          if [[ "${resolved_head}" != "${TARGET_REF}" ]]; then
+            echo "checked out HEAD does not match target_ref" >&2
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Strict Ruff
+        run: |
+          python -m pip install ruff
+          python -m ruff check .
+
+      - name: Run tests
+        run: python -m pytest
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout immutable target
+        uses: actions/checkout@v4
+        with:
+          repository: Nitjsefnie-OSC/vaanieval
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify immutable checkout
+        env:
+          TARGET_REF: ${{ inputs.target_ref }}
+        run: |
+          resolved_head="$(git rev-parse HEAD)"
+          printf '%s\n' \
+            "target_ref: ${TARGET_REF}" \
+            "repository: ${GITHUB_REPOSITORY}" \
+            "resolved_head: ${resolved_head}"
+          if [[ ! "${TARGET_REF}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "target_ref must be a 40-character commit SHA" >&2
+            exit 1
+          fi
+          if [[ "${resolved_head}" != "${TARGET_REF}" ]]; then
+            echo "checked out HEAD does not match target_ref" >&2
+            exit 1
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  site:
+    name: site
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Checkout immutable target
+        uses: actions/checkout@v4
+        with:
+          repository: Nitjsefnie-OSC/vaanieval
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify immutable checkout
+        env:
+          TARGET_REF: ${{ inputs.target_ref }}
+        run: |
+          resolved_head="$(git rev-parse HEAD)"
+          printf '%s\n' \
+            "target_ref: ${TARGET_REF}" \
+            "repository: ${GITHUB_REPOSITORY}" \
+            "resolved_head: ${resolved_head}"
+          if [[ ! "${TARGET_REF}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "target_ref must be a 40-character commit SHA" >&2
+            exit 1
+          fi
+          if [[ "${resolved_head}" != "${TARGET_REF}" ]]; then
+            echo "checked out HEAD does not match target_ref" >&2
+            exit 1
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
